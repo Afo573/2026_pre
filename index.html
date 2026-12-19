@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Elecciones 2026 · Resultados por recinto</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css">
+<style>
+:root{--bg:#f3f1ec;--ink:#222;--muted:#666;--card:#fff;--line:#e4e1da}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1c1e;--ink:#eee;--muted:#9a9a9a;--card:#26282b;--line:#3a3d41}}
+html,body{margin:0;height:100%;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+#map{position:absolute;inset:0}
+#legend{position:absolute;left:10px;bottom:10px;max-width:calc(100% - 20px);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:11px;box-shadow:0 2px 8px #0002;z-index:1}
+#legend summary{cursor:pointer;font-weight:600;font-size:12px}
+#legend table{border-collapse:collapse;margin-top:6px}
+#legend th{font-weight:500;color:var(--muted);padding:0 1px 3px;text-align:center;font-size:10px;white-space:nowrap}
+#legend td{padding:1px}
+#legend td.n{padding-right:6px;white-space:nowrap}
+#legend .sw{display:block;width:26px;height:13px;border-radius:2px}
+#legend .na{opacity:.12}
+#legend p{margin:6px 0 0;color:var(--muted);max-width:340px;line-height:1.35}
+.maplibregl-popup{z-index:5}.maplibregl-popup-content{max-height:min(520px,75vh);overflow:auto;padding:0;border-radius:8px;background:var(--card);color:var(--ink);box-shadow:0 3px 14px #0004}
+.maplibregl-popup-tip{display:none}
+.maplibregl-popup-close-button{color:var(--ink);font-size:18px}
+.pp{width:300px;padding:10px 12px 8px;font-size:12px}
+.pp h3{margin:0;font-size:14px;line-height:1.2}
+.pp .sub{color:var(--muted);font-size:11px;margin:2px 0 8px}
+.pp .turn{position:relative;height:20px;background:var(--line);border-radius:3px;overflow:hidden;margin-bottom:8px}
+.pp .turn i{position:absolute;inset:0 auto 0 0;background:#5f9f66}
+.pp .turn span{position:absolute;inset:0;display:flex;align-items:center;padding-left:6px;font-size:11px;color:#fff;text-shadow:0 0 3px #0008}
+.pp .head{font-size:12px;margin-bottom:6px}
+.pp .head b{font-weight:700}
+.pp .r{display:grid;grid-template-columns:8px 1fr auto 46px;gap:6px;align-items:center;padding:2px 0}
+.pp .r .c{width:8px;height:14px;border-radius:2px}
+.pp .r .v{color:var(--muted);text-align:right}
+.pp .r .p{text-align:right;font-weight:600}
+.pp .r small{color:var(--muted)}
+.pp .bar{display:flex;height:9px;border-radius:2px;overflow:hidden;margin:8px 0 6px;background:var(--line)}
+.pp .x{border-top:1px solid var(--line);margin-top:4px;padding-top:4px;color:var(--muted)}
+.pp .x .r .c{background:transparent;border:1px solid var(--line)}
+.pp .foot{font-size:10px;color:var(--muted);margin-top:4px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<details id="legend"><summary>Ganador y margen</summary><div id="lg"></div></details>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js"></script>
+<script>
+/* ---------- Config ---------- */
+// Color del mapa: partido ganador + tramo (1 = 90 % o más de los votos válidos ... 9 = menos de 20 %)
+const FILL = {
+ CAC5:'#e6cf00',E6:'#9a9a9a',E8:'#9a9a9a',E9:'#9a9a9a',FA1:'#8c6a16',
+ PLN1:'#1b4d3a',PLN2:'#267357',PLN3:'#339977',PLN4:'#4db288',PLN5:'#66bd99',PLN6:'#80c8aa',PLN7:'#99d3bb',
+ PNG7:'#FFB74D',PNR5:'#66b3e1',PNR6:'#80bfe6',PNR7:'#99cceb',
+ PPSO1:'#0e5f63',PPSO2:'#167070',PPSO3:'#229093',PPSO4:'#2fb0b6',PPSO5:'#48c4ca',PPSO6:'#66ced3',PPSO7:'#85d8dc',PPSO8:'#a3e2e5',
+ PUSC5:'#758ee7',PUSC6:'#8ca1eb',PUSC7:'#a3b4ef',PUSC8:'#bac7f3',PUSC9:'#d1daf7'
+};
+const FALLBACK='#cccccc'; // sin votos o código sin color definido
+// Orden de columnas = orden de votos en data.json: [nombre, color popup, partido]
+const CANDS = [
+ ['Douglas Caamaño','ACR1','#F48FB1'],['Ronny Castillo','ACRM','#424242'],['José Aguilar','AVANZA','#EEEEEE'],
+ ['Ana Virginia Calzada','CDS','#42A5F5'],['Claudia Dobles','CAC','#e6cf00'],['David Hernández','PT','#FF0404'],
+ ['Claudio Alpízar','PEN','#388E3C'],['Marco Rodríguez','EyL','#1A237E'],['Ariel Robles','FA','#e6b235'],
+ ['Luis Amador','PIN','#94abbf'],['Walter Hernández','PJSC','#c95651'],['Álvaro Ramos','PLN','#66bd99'],
+ ['Eliécer Feinzaig','PLP','#ffad48'],['Fernando Zamora','PNG','#FF8732'],['Fabricio Alvarado','PNR','#66b3e1'],
+ ['Luz Mary Alpízar','PPSD','#5c6d83'],['Laura Fernández','PPSO','#48c4ca'],['Juan Carlos Hidalgo','PUSC','#758ee7'],
+ ['Natalia Díaz','UP','#9C27B0'],['Boris Molina','UCD','#55C3B6']
+];
+const BUCKETS=['≥ 90','80–90','70–80','60–70','50–60','40–50','30–40','20–30','< 20'];
+
+/* ---------- Leyenda ---------- */
+(function legend(){
+  const rows=[['PLN','Álvaro Ramos (PLN)'],['PPSO','Laura Fernández (PPSO)'],['PUSC','Juan C. Hidalgo (PUSC)'],
+    ['PNR','Fabricio Alvarado (PNR)'],['PNG','Fernando Zamora (PNG)'],['CAC','Claudia Dobles (CAC)'],['FA','Ariel Robles (FA)'],['E','Empate']];
+  let h='<table><tr><th></th>'+BUCKETS.map(b=>`<th>${b}</th>`).join('')+'</tr>';
+  for(const [p,label] of rows){
+    h+=`<tr><td class="n">${label}</td>`;
+    for(let b=1;b<=9;b++){const c=FILL[p+b];h+=`<td>${c?`<span class="sw" style="background:${c}" title="${p}${b}"></span>`:'<span class="sw na" style="background:#888"></span>'}</td>`}
+    h+='</tr>';
+  }
+  h+='</table><p>Color: ganador del recinto. Tono: % del ganador sobre los votos válidos (cuanto más oscuro, mayor la ventaja). Empate = primer lugar con igual número de votos.</p>';
+  document.getElementById('lg').innerHTML=h;
+})();
+
+/* ---------- Mapa ---------- */
+const matchExpr=['match',['get','k']];
+for(const [k,c] of Object.entries(FILL)) matchExpr.push(k,c);
+matchExpr.push(FALLBACK);
+
+const map=new maplibregl.Map({
+  container:'map',
+  style:{version:8,sources:{},layers:[{id:'bg',type:'background',paint:{'background-color':getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()||'#f3f1ec'}}]},
+  bounds:[[-85.96,8.03],[-82.55,11.22]],fitBoundsOptions:{padding:20},
+  maxBounds:[[-88.5,4.5],[-81,12.5]],
+  attributionControl:{compact:true,customAttribution:'Resultados TSE 2026'}
+});
+map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
+
+const fmt=n=>n.toLocaleString('es-CR');
+const pc=x=>(x*100).toLocaleString('es-CR',{minimumFractionDigits:1,maximumFractionDigits:1})+' %';
+let DATA=null;
+
+function popupHTML(id){
+  const d=DATA[id]; if(!d) return '';
+  const [dist,da,canton,prov,elect,tot,nul,bla]=d, v=d.slice(8);
+  const valid=v.reduce((a,b)=>a+b,0);
+  const rows=CANDS.map((c,i)=>({n:c[0],p:c[1],c:c[2],v:v[i]})).sort((a,b)=>b.v-a.v);
+  const lead=valid&&rows[0].v>0?(rows[0].v-rows[1].v)/valid:0;
+  let head;
+  if(!valid) head='Sin votos válidos';
+  else if(rows[0].v===rows[1].v) head=`<b>Empate</b> entre ${rows[0].n} (${rows[0].p}) y ${rows[1].n} (${rows[1].p})`;
+  else head=`<b>${rows[0].n}</b> (${rows[0].p}) gana por <b>${(lead*100).toFixed(1).replace('.',',')} pts</b>`;
+  const shown=rows.slice(0,8), rest=rows.slice(8);
+  let h=`<div class="pp"><h3>${dist}</h3><div class="sub">${da}, ${canton}, ${prov}</div>
+  <div class="turn"><i style="width:${elect?Math.min(100,tot/elect*100):0}%"></i><span>Participación ${elect?pc(tot/elect):'–'} · ${fmt(tot)} de ${fmt(elect)}</span></div>
+  <div class="head">${head}</div>`;
+  const first=rows[0].v;
+  for(const r of shown){
+    const margin=(valid&&r!==rows[0])?` <small>(−${((first-r.v)/valid*100).toFixed(1).replace('.',',')} pts)</small>`:'';
+    h+=`<div class="r"><span class="c" style="background:${r.c}"></span><span>${r.n} <small>${r.p}</small>${margin}</span><span class="v">${fmt(r.v)}</span><span class="p">${valid?pc(r.v/valid):'–'}</span></div>`;
+  }
+  if(rest.some(r=>r.v>0)){const ov=rest.reduce((a,r)=>a+r.v,0);h+=`<div class="r"><span class="c" style="background:#bbb"></span><span>Otros ${rest.filter(r=>r.v>0).length} candidatos</span><span class="v">${fmt(ov)}</span><span class="p">${pc(ov/valid)}</span></div>`}
+  h+='<div class="bar">'+rows.filter(r=>r.v>0).map(r=>`<span style="width:${r.v/valid*100}%;background:${r.c}" title="${r.n}"></span>`).join('')+'</div>';
+  h+=`<div class="x"><div class="r"><span class="c"></span><span>Votos nulos</span><span class="v">${fmt(nul)}</span><span class="p">${tot?pc(nul/tot):'–'}</span></div>
+  <div class="r"><span class="c"></span><span>Votos en blanco</span><span class="v">${fmt(bla)}</span><span class="p">${tot?pc(bla/tot):'–'}</span></div></div>
+  <div class="foot">Porcentajes de candidatos sobre votos válidos; nulos y blancos sobre votos totales.</div></div>`;
+  return h;
+}
+
+map.on('load',async()=>{
+  const [geo,data]=await Promise.all([fetch('precincts.geojson').then(r=>r.json()),fetch('data.json').then(r=>r.json())]);
+  DATA=data;
+  map.addSource('p',{type:'geojson',data:geo,promoteId:'i',tolerance:0.3});
+  map.addLayer({id:'fill',type:'fill',source:'p',paint:{'fill-color':matchExpr,'fill-opacity':1}});
+  map.addLayer({id:'line',type:'line',source:'p',paint:{'line-color':'#ffffff','line-opacity':.55,'line-width':['interpolate',['linear'],['zoom'],6,0,9,.3,12,.8]}});
+  map.addLayer({id:'hl',type:'line',source:'p',paint:{'line-color':'#111','line-width':2},filter:['==',['get','i'],'']});
+
+  const hoverPopup=new maplibregl.Popup({closeButton:false,closeOnClick:false,maxWidth:'320px',offset:12});
+  const pinPopup=new maplibregl.Popup({closeButton:true,closeOnClick:false,maxWidth:'320px',offset:12});
+  let pinned=false,cur=null;
+  const canHover=matchMedia('(hover:hover)').matches;
+  const pick=e=>{const f=map.queryRenderedFeatures(e.point,{layers:['fill']});return f.length?f[0].properties.i:null};
+
+  map.on('mousemove',e=>{
+    if(!canHover||pinned) return;
+    const id=pick(e);
+    map.getCanvas().style.cursor=id?'pointer':'';
+    if(!id){cur=null;hoverPopup.remove();map.setFilter('hl',['==',['get','i'],'']);return}
+    if(id!==cur){cur=id;hoverPopup.setHTML(popupHTML(id));map.setFilter('hl',['==',['get','i'],id])}
+    hoverPopup.setLngLat(e.lngLat).addTo(map);
+  });
+  map.on('click',e=>{
+    const id=pick(e);
+    hoverPopup.remove();
+    if(!id){pinPopup.remove();pinned=false;map.setFilter('hl',['==',['get','i'],'']);return}
+    pinned=true;cur=id;
+    map.setFilter('hl',['==',['get','i'],id]);
+    pinPopup.setLngLat(e.lngLat).setHTML(popupHTML(id)).addTo(map);
+  });
+  pinPopup.on('close',()=>{pinned=false;map.setFilter('hl',['==',['get','i'],''])});
+  window.__ready=true;
+});
+document.getElementById('legend').open=innerWidth>700;
+</script>
+</body>
+</html>
